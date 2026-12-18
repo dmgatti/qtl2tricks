@@ -51,7 +51,55 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
 
   states  = rownames(probs)
   markers = colnames(probs)
+  n_mkr   = length(markers)
+  blocks  = list()
+  prox    = 1
 
+    # While the proximal index is less than the number of markers.
+    while(prox < n) {
+
+    # Correlate with a window of distal markers, doubling it until a marker
+    # below cor_thr is found or the chromosome ends, so the cost scales with
+    # the block length rather than the chromosome length.
+    # w is the number of markers to corrrelate with the current marker.
+    w = 200
+    repeat {
+      # Get the correlation range.
+      rng = prox:min(prox + w - 1, n)
+      # Select the markers which are correlated with the current marker.
+      ### DMG: Not surea about this line.
+      wh  = which(cor(probs[,prox], probs[,rng])[1,] < cor_thr)
+      
+      if(length(wh) > 0 | max(rng) == n) break
+      w = w * 2
+    } # repeat
+
+    
+    dist = if(length(wh) == 0) n else min(wh) + prox - 2
+
+    if(prox != dist) {
+      rm_probs = sort(rowMeans(probs[,prox:dist]), decreasing = TRUE)
+      num_gt   = min(which(cumsum(rm_probs) >= alt_prob_thr))
+      alt      = 2:num_gt
+
+      blocks[[length(blocks) + 1]] = list(prox_marker = markers[prox],
+                                          dist_marker = markers[dist],
+                                          prox_pos    = mkrs[prox],
+                                          dist_pos    = mkrs[dist],
+                                          gt          = names(rm_probs)[1],
+                                          mean_prob   = rm_probs[[1]],
+                                          prox_idx    = prox,
+                                          dist_idx    = dist,
+                                          alt_gt      = if(num_gt > 1) paste(names(rm_probs)[alt], collapse = ';') else NA_character_,
+                                          alt_prob    = if(num_gt > 1) paste(round(rm_probs[alt], 4), collapse = ';') else NA_character_)
+    }
+
+    prox = dist + 1
+  }
+
+  rbindlist(blocks)
+
+  ###############
   n_blocks = 2000
   blocks = data.frame(prox_marker = rep('', n_blocks),
                       dist_marker = rep('', n_blocks),
