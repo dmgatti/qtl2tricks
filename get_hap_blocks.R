@@ -44,7 +44,7 @@
 #   prox_idx: numeric value containing the proximal marker index.
 #   dist_idx: numeric value containing the distal marker index.
 #   alt_gt: charater string containing other genotype with high probabilities.
-#           Each genotype separated by a ":".
+#           Each genotype separated by a ";".
 #   alt_prob: numeric values containing the mean block probability for the
 #             alternate strains listed in "alt_gt". Values separated by ":".
 get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
@@ -221,7 +221,7 @@ get_hap_blocks = function(probs, map, cor_thr = 0.5, alt_prob_thr = 0.9) {
       sample_blocks = get_blocks_1sample(probs[[chr]][sample,,], map[[chr]], 
                                          cor_thr, alt_prob_thr)
       sample_blocks = cbind(id  = rownames(probs[[chr]])[sample], 
-                            chr = chr, 
+                            chr = names(probs)[chr], 
                             sample_blocks)
 
       hap_blocks[[chr]] = rbind(hap_blocks[[chr]], sample_blocks)
