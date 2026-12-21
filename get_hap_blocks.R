@@ -55,8 +55,8 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
   blocks  = list()
   prox    = 1
 
-    # While the proximal index is less than the number of markers.
-    while(prox < n) {
+  # While the proximal index is less than the number of markers.
+  while(prox < n_mkr) {
 
     # Correlate with a window of distal markers, doubling it until a marker
     # below cor_thr is found or the chromosome ends, so the cost scales with
@@ -65,23 +65,26 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
     w = 200
     repeat {
       # Get the correlation range.
-      rng = prox:min(prox + w - 1, n)
+      rng = prox:min(prox + w - 1, n_mkr)
       # Select the markers which are correlated with the current marker.
       ### DMG: Not surea about this line.
       wh  = which(cor(probs[,prox], probs[,rng])[1,] < cor_thr)
       
-      if(length(wh) > 0 | max(rng) == n) break
+      if(length(wh) > 0 | max(rng) == n_mkr) break
       w = w * 2
     } # repeat
 
-    
-    dist = if(length(wh) == 0) n else min(wh) + prox - 2
+    # Increment the distance index.
+    dist = if(length(wh) == 0) n_mkr else min(wh) + prox - 2
 
     if(prox != dist) {
+      # Get the mean probability for each genotype state.
       rm_probs = sort(rowMeans(probs[,prox:dist]), decreasing = TRUE)
+      # Get the number of genotype states which are greater than the alt prob threshold.
       num_gt   = min(which(cumsum(rm_probs) >= alt_prob_thr))
       alt      = 2:num_gt
 
+      # Build the return value.
       blocks[[length(blocks) + 1]] = list(prox_marker = markers[prox],
                                           dist_marker = markers[dist],
                                           prox_pos    = mkrs[prox],
@@ -92,117 +95,14 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
                                           dist_idx    = dist,
                                           alt_gt      = if(num_gt > 1) paste(names(rm_probs)[alt], collapse = ';') else NA_character_,
                                           alt_prob    = if(num_gt > 1) paste(round(rm_probs[alt], 4), collapse = ';') else NA_character_)
-    }
+    } # if(prox != dist)
 
     prox = dist + 1
-  }
+  } # while(prox < n_mkr)
 
+  # Return the blocks.
   rbindlist(blocks)
-
-  ###############
-  n_blocks = 2000
-  blocks = data.frame(prox_marker = rep('', n_blocks),
-                      dist_marker = rep('', n_blocks),
-                      prox_pos    = rep(0,  n_blocks),
-                      dist_pos    = rep(0,  n_blocks),
-                      gt          = rep('', n_blocks),
-                      mean_prob   = rep(0,  n_blocks),
-                      prox_idx    = rep(0,  n_blocks),
-                      dist_idx    = rep(0,  n_blocks),
-                      alt_gt      = rep(NA, n_blocks),
-                      alt_prob    = rep(NA, n_blocks))
   
-  block_idx = 1
-  prox_idx  = 1
-  dist_idx  = 1
-
-  # While the proximal index is less than the number of markers.
-  while(prox_idx < length(markers)) {
-  
-    # Set the search range from the current marker to the end of the
-    # chromosome.
-    search_range = prox_idx:length(markers)
-    
-    # Get the correlation of the current marker with all distal markers.
-    probs_cor = cor(probs[,prox_idx], probs[,search_range])[1,]
-    
-    # Find the distal end of the haplotype block by searching for the
-    # first marker that has low correlation with the proximal marker.
-    wh = which(probs_cor < cor_thr)
-    
-    # This may happen at the end of the chromosome.
-    if(length(wh) == 0) {
-    
-      dist_idx = length(markers)
-
-    } else {
-    
-      dist_idx = min(wh) + prox_idx - 2
-
-    } # else
-
-    # If we have a one marker block, skip over it. Otherwise,
-    # process the block. 
-    if(prox_idx != dist_idx) {
-  
-      # Set the proximal and distal marker names.
-      blocks$prox_marker[block_idx] = markers[prox_idx]
-      blocks$dist_marker[block_idx] = markers[dist_idx]
-    
-      # Get the mean probability for each genotype state.
-      rm_probs = rowMeans(probs[,prox_idx:dist_idx])
-      
-      # Set the called genotype to the state with the highest probability.
-      blocks$gt[block_idx] = names(which.max(rm_probs))
-      
-      # Get the mean probability for the maximal state.
-      blocks$mean_prob[block_idx] = max(rm_probs)
-    
-      # Set the proximal and distal marker indices.
-      blocks$prox_idx[block_idx] = prox_idx
-      blocks$dist_idx[block_idx] = dist_idx
-
-      # Set the proximan and distal marker positions.
-      blocks$prox_pos[block_idx] = mkrs[prox_idx]
-      blocks$dist_pos[block_idx] = mkrs[dist_idx]
-      
-      # Determine whethere we need to include alternate genotypes by
-      # seeing whether the mean block probability is over alt_prob_thr.
-      rm_probs = sort(rm_probs, decreasing = TRUE)
-      # Get the cumulative sum of the genotype probs.
-      # We use this to determine whether we should report more than one
-      # genotype.
-      cs_probs = cumsum(rm_probs)
-
-      num_gt = min(which(cs_probs >= alt_prob_thr))
-      if(num_gt > 1) {
-      
-        # Add alternate genotypes.
-        alt_rng = 2:num_gt
-        
-        blocks$alt_gt[block_idx] = paste(names(rm_probs)[alt_rng], 
-                                         collapse = ';')
-        blocks$alt_prob[block_idx] = paste(round(rm_probs[alt_rng], digits = 4), 
-                                           collapse = ';')
-      
-      } # if(num_gt > 1)
-
-      # Increment block index.
-      block_idx = block_idx + 1
-    
-    } # if(prox_idx != dist_idx)
-    
-    # Increment proximal index for the next block.
-    prox_idx  = dist_idx  + 1
-
-  } # while(prox_idx < ncol(probs))
-
-  # Trim down the blocks since we started with 1000.
-  blocks = subset(blocks, prox_marker != '')
-  rownames(blocks) = NULL
-  
-  return(blocks)
-
 } # get_blocks_1sample()
 
 
