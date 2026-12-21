@@ -84,23 +84,23 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
       alt      = 2:num_gt
 
       # Build the return value.
-      blocks[[length(blocks) + 1]] = list(prox_marker = markers[prox],
-                                          dist_marker = markers[dist],
-                                          prox_pos    = mkrs[prox],
-                                          dist_pos    = mkrs[dist],
-                                          gt          = names(rm_probs)[1],
-                                          mean_prob   = rm_probs[[1]],
-                                          prox_idx    = prox,
-                                          dist_idx    = dist,
-                                          alt_gt      = if(num_gt > 1) paste(names(rm_probs)[alt], collapse = ';') else NA_character_,
-                                          alt_prob    = if(num_gt > 1) paste(round(rm_probs[alt], 4), collapse = ';') else NA_character_)
+      blocks[[length(blocks) + 1]] = data.frame(prox_marker = markers[prox],
+                                               dist_marker = markers[dist],
+                                               prox_pos    = mkrs[prox],
+                                               dist_pos    = mkrs[dist],
+                                               gt          = names(rm_probs)[1],
+                                               mean_prob   = rm_probs[[1]],
+                                               prox_idx    = prox,
+                                               dist_idx    = dist,
+                                               alt_gt      = if(num_gt > 1) paste(names(rm_probs)[alt], collapse = ';') else NA_character_,
+                                               alt_prob    = if(num_gt > 1) paste(round(rm_probs[alt], 4), collapse = ';') else NA_character_)
     } # if(prox != dist)
 
     prox = dist + 1
   } # while(prox < n_mkr)
 
   # Return the blocks.
-  rbindlist(blocks)
+  do.call(rbind, blocks)
   
 } # get_blocks_1sample()
 
