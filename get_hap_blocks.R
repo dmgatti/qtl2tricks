@@ -67,7 +67,6 @@ get_blocks_1sample = function(probs, mkrs, cor_thr = 0.5, alt_prob_thr = 0.9) {
       # Get the correlation range.
       rng = prox:min(prox + w - 1, n_mkr)
       # Select the markers which are correlated with the current marker.
-      ### DMG: Not surea about this line.
       wh  = which(cor(probs[,prox], probs[,rng])[1,] < cor_thr)
       
       if(length(wh) > 0 | max(rng) == n_mkr) break
